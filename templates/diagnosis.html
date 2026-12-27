@@ -7,6 +7,7 @@
 </p>
 
 <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Age
         <input type="number" name="age" min="1" max="120">
     </label>

@@ -9,6 +9,7 @@
 </p>
 
 <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Antigen sequence
         <textarea name="antigen" rows="6"></textarea>
     </label>

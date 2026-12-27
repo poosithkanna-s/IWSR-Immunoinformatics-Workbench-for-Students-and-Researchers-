@@ -1,15 +1,54 @@
 import os
 import json
+import math
 from flask import Flask, render_template, request, redirect, url_for
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
+from flask_wtf.csrf import CSRFProtect
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from models import db, Analysis, User
 
 app = Flask(__name__)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///immunology.db"
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
 db.init_app(app)
 
+# ---- Security configuration ----
+SECRET = os.environ.get("SECRET_KEY")
+if not SECRET and os.environ.get("APP_ENV") == "production":
+    raise RuntimeError("SECRET_KEY must be set in production")
+app.config["SECRET_KEY"] = SECRET or "dev-only-change-me"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("APP_ENV") == "production"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024
+
+csrf = CSRFProtect(app)
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=["200 per hour"],
+    storage_uri="memory://",
+)
+
+
+def parse_lab(value):
+    """Convert a lab value to a float; reject nan, inf, negatives, huge values."""
+    x = float(value or 0)
+    if not math.isfinite(x) or x < 0 or x > 100000:
+        raise ValueError
+    return x
+
+
+@app.after_request
+def security_headers(resp):
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "same-origin"
+    return resp
+
+
+# ---- Login setup ----
 login_manager = LoginManager(app)
 login_manager.login_view = "login"
 
@@ -59,10 +98,10 @@ def diagnosis():
 
         # Lab values: an empty box counts as 0
         try:
-            ana = float(request.form.get('ana') or 0)
-            dsdna = float(request.form.get('dsdna') or 0)
-            rf = float(request.form.get('rf') or 0)
-            crp = float(request.form.get('crp') or 0)
+            ana = parse_lab(request.form.get('ana'))
+            dsdna = parse_lab(request.form.get('dsdna'))
+            rf = parse_lab(request.form.get('rf'))
+            crp = parse_lab(request.form.get('crp'))
         except ValueError:
             error = 'Please enter valid numerical laboratory values.'
 
@@ -100,7 +139,7 @@ def diagnosis():
                     ige = request.form.get('ige')
                     if ige:
                         try:
-                            if float(ige) >= 150:
+                            if parse_lab(ige) >= 150:
                                 score += 20
                                 factors.append('Raised IgE')
                         except ValueError:
@@ -161,7 +200,7 @@ def antigen():
                     user_id=current_user.id,
                 ))
                 db.session.commit()
- 
+
     return render_template('antigen.html', result=result, error=error)
 
 
@@ -174,7 +213,7 @@ def interaction():
         a = clean_sequence(request.form.get('antigen', ''))
         b = clean_sequence(request.form.get('receptor', ''))
 
-        if not a or not b or set(a + b) - VALID_AA:
+        if not a or not b or len(a) > 5000 or len(b) > 5000 or set(a + b) - VALID_AA:
             error = 'Enter two valid protein sequences using standard amino-acid codes.'
         else:
             # Fraction of hydrophobic residues in each sequence
@@ -191,6 +230,7 @@ def interaction():
 
     return render_template('interaction.html', result=result, error=error)
 
+
 @app.route('/history')
 @login_required
 def history():
@@ -202,7 +242,9 @@ def history():
     ).scalars().all()
     return render_template('history.html', rows=rows)
 
+
 @app.route('/register', methods=['GET', 'POST'])
+@limiter.limit("10 per hour", methods=["POST"])
 def register():
     error = None
     if request.method == 'POST':
@@ -225,6 +267,7 @@ def register():
 
 
 @app.route('/login', methods=['GET', 'POST'])
+@limiter.limit("5 per minute", methods=["POST"])
 def login():
     error = None
     if request.method == 'POST':
@@ -243,5 +286,7 @@ def logout():
     logout_user()
     return redirect(url_for('home'))
 
+
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=os.environ.get("APP_ENV") != "production")
+    
