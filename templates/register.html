@@ -7,6 +7,10 @@
     <label>Password (minimum 8 characters)
         <input type="password" name="password" minlength="8" required>
     </label>
+    <label class="check">
+        <input type="checkbox" name="agree" required>
+        I am 18 or older and accept the <a href="/privacy">Privacy Notice</a>.
+    </label>
     <button>Register</button>
 </form>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}

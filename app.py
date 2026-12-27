@@ -250,7 +250,9 @@ def register():
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
         password = request.form.get('password', '')
-        if '@' not in email:
+        if not request.form.get('agree'):
+            error = 'Confirm that you are 18 or older and accept the Privacy Notice.'
+        elif '@' not in email:
             error = 'Enter a valid email address.'
         elif len(password) < 8:
             error = 'Password must be at least 8 characters.'
@@ -287,6 +289,27 @@ def logout():
     return redirect(url_for('home'))
 
 
+@app.route('/account/delete', methods=['GET', 'POST'])
+@login_required
+def delete_account():
+    error = None
+    if request.method == 'POST':
+        if not current_user.check_password(request.form.get('password', '')):
+            error = 'Incorrect password.'
+        else:
+            user_id = current_user.id
+            logout_user()
+            db.session.execute(db.delete(Analysis).filter_by(user_id=user_id))
+            db.session.execute(db.delete(User).filter_by(id=user_id))
+            db.session.commit()
+            return redirect(url_for('home'))
+    return render_template('delete_account.html', error=error)
+
+
+@app.route('/privacy')
+def privacy():
+    return render_template('privacy.html')
+
+
 if __name__ == '__main__':
     app.run(debug=os.environ.get("APP_ENV") != "production")
-    
