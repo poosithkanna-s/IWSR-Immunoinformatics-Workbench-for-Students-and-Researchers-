@@ -390,3 +390,123 @@ input[type="checkbox"]:checked {
         transition: none !important;
     }
 }
+/* ---------- Brand logo in the navigation ---------- */
+nav {
+    align-items: center;
+}
+
+nav a.brand {
+    padding: 0;
+    margin-right: 10px;
+    background: none;
+    box-shadow: none;
+    border-radius: 16px;
+    line-height: 0;
+}
+
+nav a.brand:hover,
+nav a.brand:active {
+    box-shadow: none;
+    opacity: 0.85;
+}
+
+nav a.brand img {
+    display: block;
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+}
+
+/* ---------- Brand block on login and register ---------- */
+.auth-brand {
+    display: flex;
+    align-items: center;
+    gap: 36px;
+    padding: 34px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--raised);
+}
+
+.auth-logo {
+    flex: 0 0 auto;
+    width: 170px;
+    height: 170px;
+    border-radius: 36px;
+}
+
+.auth-text .eyebrow {
+    margin: 0 0 4px;
+}
+
+.wordmark {
+    margin: 0;
+    font-size: 54px;
+    font-weight: 800;
+    letter-spacing: 6px;
+    line-height: 1;
+    color: var(--accent);
+}
+
+.fullname {
+    margin: 10px 0 6px;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.tagline {
+    margin: 0 0 16px;
+    color: var(--muted);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
+}
+
+.chips li {
+    padding: 7px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--inset-sm);
+}
+
+.small {
+    margin: 0;
+    font-size: 13px;
+}
+
+.form-title {
+    margin: 34px 0 0;
+}
+
+form.narrow {
+    max-width: 460px;
+    margin-top: 16px;
+}
+
+@media (max-width: 700px) {
+    .auth-brand {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
+        padding: 24px;
+    }
+
+    .auth-logo {
+        width: 120px;
+        height: 120px;
+    }
+
+    .wordmark {
+        font-size: 42px;
+    }
+}

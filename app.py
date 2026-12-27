@@ -10,6 +10,9 @@ from flask_limiter.util import get_remote_address
 from models import db, Analysis, User
 
 app = Flask(__name__)
+if os.environ.get("APP_ENV") == "production":
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///immunology.db"
 db.init_app(app)
 
@@ -45,6 +48,8 @@ def security_headers(resp):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Referrer-Policy"] = "same-origin"
+    if request.endpoint != "static":
+        resp.headers["Cache-Control"] = "no-store"
     return resp
 
 
@@ -56,6 +61,19 @@ login_manager.login_view = "login"
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
+
+
+# Pages reachable without logging in. Everything else requires login.
+PUBLIC_ENDPOINTS = {"login", "register", "privacy", "static"}
+
+
+@app.before_request
+def require_login():
+    if request.endpoint is None or request.endpoint in PUBLIC_ENDPOINTS:
+        return None
+    if not current_user.is_authenticated:
+        return redirect(url_for("login"))
+    return None
 
 
 with app.app_context():
@@ -246,6 +264,8 @@ def history():
 @app.route('/register', methods=['GET', 'POST'])
 @limiter.limit("10 per hour", methods=["POST"])
 def register():
+    if current_user.is_authenticated:
+        return redirect(url_for('home'))
     error = None
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
@@ -271,6 +291,8 @@ def register():
 @app.route('/login', methods=['GET', 'POST'])
 @limiter.limit("5 per minute", methods=["POST"])
 def login():
+    if current_user.is_authenticated:
+        return redirect(url_for('home'))
     error = None
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()

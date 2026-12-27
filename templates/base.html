@@ -1,17 +1,25 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Immunology Analysis System</title>
+    <title>IWSR - Immunoinformatics Workbench</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" sizes="any">
+    <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
 </head>
 <body>
     <nav>
-        <a href="/">Home</a>
-        <a href="/diagnosis">Diagnosis</a>
-        <a href="/antigen">Antigen Analysis</a>
-        <a href="/interaction">Interaction</a>
+        <a href="/" class="brand" aria-label="IWSR home">
+            <img src="{{ url_for('static', filename='img/logo-nav.png') }}" alt="IWSR logo" width="48" height="48">
+        </a>
+
         {% if current_user.is_authenticated %}
+            <a href="/">Home</a>
+            <a href="/diagnosis">Diagnosis</a>
+            <a href="/antigen">Antigen Analysis</a>
+            <a href="/interaction">Interaction</a>
             <a href="/history">History</a>
             <a href="/account/delete">Delete account</a>
             <a href="/logout">Log out</a>
@@ -24,6 +32,7 @@
     <main>
         {% block content %}{% endblock %}
     </main>
+
     <footer>
         Educational/research demonstration only - not a medical diagnosis.
         &nbsp;|&nbsp; <a href="/privacy">Privacy</a>
