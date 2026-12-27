@@ -3,7 +3,7 @@
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Immunology Analysis System</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">    
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
     <nav>
@@ -11,9 +11,15 @@
         <a href="/diagnosis">Diagnosis</a>
         <a href="/antigen">Antigen Analysis</a>
         <a href="/interaction">Interaction</a>
-        <a href="/history">History</a>
+        {% if current_user.is_authenticated %}
+            <a href="/history">History</a>
+            <a href="/logout">Log out</a>
+        {% else %}
+            <a href="/login">Log in</a>
+            <a href="/register">Register</a>
+        {% endif %}
     </nav>
-    
+
     <main>
         {% block content %}{% endblock %}
     </main>

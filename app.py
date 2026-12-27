@@ -1,14 +1,26 @@
-from flask import Flask, render_template, request
+import os
+import json
+from flask import Flask, render_template, request, redirect, url_for
+from flask_login import (LoginManager, login_user, logout_user,
+                         login_required, current_user)
+from models import db, Analysis, User
 
 app = Flask(__name__)
-import json
-from models import db, Analysis
-
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///immunology.db"
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
 db.init_app(app)
 
+login_manager = LoginManager(app)
+login_manager.login_view = "login"
+
+
+@login_manager.user_loader
+def load_user(user_id):
+    return db.session.get(User, int(user_id))
+
+
 with app.app_context():
-    db.create_all() 
+    db.create_all()
 
 # Each condition and the symptoms that point towards it
 CONDITIONS = {
@@ -141,13 +153,14 @@ def antigen():
                 'hydrophilic': hydrophilic_regions[:5],
                 'antigenicity': min(100, round(antigenicity)),
             }
-            db.session.add(Analysis(
-                kind="antigen",
-                input_text=seq,
-                result_json=json.dumps(result),
-            ))
-            db.session.commit()
-
+            if current_user.is_authenticated:
+                db.session.add(Analysis(
+                    kind="antigen",
+                    input_text=seq,
+                    result_json=json.dumps(result),
+                    user_id=current_user.id,
+                ))
+                db.session.commit()
  
     return render_template('antigen.html', result=result, error=error)
 
@@ -179,11 +192,56 @@ def interaction():
     return render_template('interaction.html', result=result, error=error)
 
 @app.route('/history')
+@login_required
 def history():
     rows = db.session.execute(
-        db.select(Analysis).order_by(Analysis.created_at.desc()).limit(50)
+        db.select(Analysis)
+        .filter_by(user_id=current_user.id)
+        .order_by(Analysis.created_at.desc())
+        .limit(50)
     ).scalars().all()
     return render_template('history.html', rows=rows)
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    error = None
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip().lower()
+        password = request.form.get('password', '')
+        if '@' not in email:
+            error = 'Enter a valid email address.'
+        elif len(password) < 8:
+            error = 'Password must be at least 8 characters.'
+        elif db.session.execute(db.select(User).filter_by(email=email)).scalar():
+            error = 'An account with this email already exists.'
+        else:
+            user = User(email=email)
+            user.set_password(password)
+            db.session.add(user)
+            db.session.commit()
+            login_user(user)
+            return redirect(url_for('home'))
+    return render_template('register.html', error=error)
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    error = None
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip().lower()
+        password = request.form.get('password', '')
+        user = db.session.execute(db.select(User).filter_by(email=email)).scalar()
+        if user and user.check_password(password):
+            login_user(user)
+            return redirect(url_for('home'))
+        error = 'Incorrect email or password.'
+    return render_template('login.html', error=error)
+
+
+@app.route('/logout')
+def logout():
+    logout_user()
+    return redirect(url_for('home'))
 
 if __name__ == '__main__':
     app.run(debug=True)
