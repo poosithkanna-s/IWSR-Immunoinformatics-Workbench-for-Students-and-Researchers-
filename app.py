@@ -8,6 +8,7 @@ from flask_wtf.csrf import CSRFProtect
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from models import db, Analysis, User
+from analysis import analyze, storable, MIN_SEQUENCE_LENGTH
 
 app = Flask(__name__)
 if os.environ.get("APP_ENV") == "production":
@@ -190,31 +191,15 @@ def antigen():
             error = 'For this small demonstration, sequences are limited to 5000 residues.'
         elif set(seq) - VALID_AA:
             error = 'Invalid amino-acid sequence. Use standard one-letter amino-acid codes.'
+        elif len(seq) < MIN_SEQUENCE_LENGTH:
+            error = f'Enter at least {MIN_SEQUENCE_LENGTH} residues for a meaningful analysis.'
         else:
-            # Percentage of hydrophobic residues
-            hydrophobicity = sum(a in HYDROPHOBIC for a in seq) / len(seq) * 100
-
-            # Slide a 9-residue window along the sequence and keep the
-            # windows where at least 6 residues are hydrophilic
-            hydrophilic_regions = []
-            for i in range(max(0, len(seq) - 8)):
-                window = seq[i:i + 9]
-                if sum(a in HYDROPHILIC for a in window) >= 6:
-                    hydrophilic_regions.append((i + 1, i + 9, window))
-
-            antigenicity = 35 + len(hydrophilic_regions[:10]) * 6 + (100 - hydrophobicity) * 0.3
-
-            result = {
-                'length': len(seq),
-                'hydrophobicity': round(hydrophobicity),
-                'hydrophilic': hydrophilic_regions[:5],
-                'antigenicity': min(100, round(antigenicity)),
-            }
+            result = analyze(seq)
             if current_user.is_authenticated:
                 db.session.add(Analysis(
                     kind="antigen",
                     input_text=seq,
-                    result_json=json.dumps(result),
+                    result_json=json.dumps(storable(result)),
                     user_id=current_user.id,
                 ))
                 db.session.commit()

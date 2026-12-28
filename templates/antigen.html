@@ -2,21 +2,24 @@
 {% block content %}
 <h1>Antigen Analysis</h1>
 
-<p class="muted">
-    sequence-based educational heuristic; not an experimentally confirmed 
-    epitope or binding prediction.
+<div class="notice">
+    <b>Published methods, known limits.</b> Antigenic regions use the
+    Kolaskar and Tongaonkar (1990) propensity method. Physico-chemical values
+    come from Biopython ProtParam. Single-scale methods predict epitope
+    locations only marginally better than random (Blythe and Flower, 2005),
+    so treat results as a teaching aid, not as experimental evidence.
+</div>
 
-</p>    
 <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>
-        FASTA or amino-acid sequence
+        FASTA or amino-acid sequence (at least 20 residues)
         <textarea
             name="sequence"
             rows="9"
             cols="80"
-        placeholder=">Example_Antigen&#10;MKTIIALSYIFCLVFADYKDDDDK"
-    ></textarea>
+            placeholder=">Example_Antigen&#10;MKTIIALSYIFCLVFADYKDDDDKMALSWVLTVLSLLPLLEAQIPLCANLVPVPITN"
+        ></textarea>
     </label>
     <button>Analyze sequence</button>
 </form>
@@ -26,31 +29,80 @@
 {% endif %}
 
 {% if result %}
-   <section class="results">
+<section class="results">
+    <h2>Physico-chemical properties</h2>
     <div class="stats">
         <div>
-            <b>{{result.length}}</b> 
-            <small>Residues</small>     
+            <b>{{ result.length }}</b>
+            <small>Residues</small>
         </div>
         <div>
-            <b>{{result.hydrophobicity}}%</b>
-            <small>Hydrophobicity</small>
+            <b>{{ (result.molecular_weight / 1000) | round(1) }} kDa</b>
+            <small>Molecular weight</small>
         </div>
         <div>
-            <b>{{ result.antigenicity}}%</b>
-            <small>Antigenicity</small>
+            <b>{{ result.isoelectric_point }}</b>
+            <small>Isoelectric point</small>
+        </div>
+        <div>
+            <b>{{ result.gravy }}</b>
+            <small>GRAVY (hydropathy)</small>
+        </div>
+        <div>
+            <b>{{ result.instability_index }}</b>
+            <small>Instability index, predicted {{ 'unstable' if result.predicted_unstable else 'stable' }}</small>
         </div>
     </div>
-    <h2>Hydrophilic candidate regions</h2>
-    {% for r in result.hydrophilic %}
-        <p class="sequence">
-            <span>{{r[0]}}-{{r[1]}} </span>{{r[2]}}
-        </p>
+    <p class="muted">
+        Positive GRAVY means more hydrophobic overall, negative means more hydrophilic.
+        Instability index above 40 predicts a protein that is unstable in a test tube.
+    </p>
+
+    <h2>Predicted antigenic regions</h2>
+    <p class="muted">
+        Average propensity {{ result.kt_average }}, threshold {{ result.kt_threshold }},
+        {{ result.regions | length }} region{{ '' if result.regions | length == 1 else 's' }}
+        of at least 6 residues. Scores are for the centre residue of each
+        7-residue window, so the first and last 3 residues are not scored.
+    </p>
+
+    {% if result.regions %}
+    <div class="table-wrap">
+        <table class="regions">
+            <thead>
+                <tr>
+                    <th>Positions</th>
+                    <th>Length</th>
+                    <th>Max score</th>
+                    <th>Mean score</th>
+                    <th>Peptide</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in result.regions %}
+                <tr>
+                    <td>{{ r.start }}-{{ r.end }}</td>
+                    <td>{{ r.length }}</td>
+                    <td>{{ r.max_score }}</td>
+                    <td>{{ r.mean_score }}</td>
+                    <td class="mono">{{ r.peptide }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% else %}
-        <p>No strong regions detected by this simple heuristic.</p>
-    {% endfor %}
+        <p>No region of at least 6 consecutive residues scored above the threshold.</p>
+    {% endif %}
 
-   </section>
-   {% endif %}
-   {% endblock %}
-
+    <h2>References</h2>
+    <ol class="references">
+        <li>Kolaskar AS, Tongaonkar PC (1990). A semi-empirical method for prediction of antigenic determinants on protein antigens. FEBS Letters 276:172-174.</li>
+        <li>Blythe MJ, Flower DR (2005). Benchmarking B cell epitope prediction: underperformance of existing methods. Protein Science 14:246-248.</li>
+        <li>Kyte J, Doolittle RF (1982). A simple method for displaying the hydropathic character of a protein. Journal of Molecular Biology 157:105-132.</li>
+        <li>Guruprasad K, Reddy BVB, Pandit MW (1990). Correlation between stability of a protein and its dipeptide composition. Protein Engineering 4:155-161.</li>
+        <li>Cock PJA et al. (2009). Biopython: freely available Python tools for computational molecular biology and bioinformatics. Bioinformatics 25:1422-1423.</li>
+    </ol>
+</section>
+{% endif %}
+{% endblock %}
