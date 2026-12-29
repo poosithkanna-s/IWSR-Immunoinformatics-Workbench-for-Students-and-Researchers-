@@ -104,5 +104,9 @@
         <li>Cock PJA et al. (2009). Biopython: freely available Python tools for computational molecular biology and bioinformatics. Bioinformatics 25:1422-1423.</li>
     </ol>
 </section>
+
+<script id="guide-data" type="application/json">{{ result | tojson }}</script>
+<div id="guide-root" data-logo="{{ url_for('static', filename='img/logo-nav.png') }}" hidden></div>
+<script src="{{ url_for('static', filename='guide.js') }}" defer></script>
 {% endif %}
 {% endblock %}

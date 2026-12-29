@@ -14,7 +14,7 @@ app = Flask(__name__)
 if os.environ.get("APP_ENV") == "production":
     from werkzeug.middleware.proxy_fix import ProxyFix
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///immunology.db"
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///immunology.db")
 db.init_app(app)
 
 # ---- Security configuration ----
