@@ -33,3 +33,15 @@ def test_no_guide_without_results(make_user):
 
 def test_guide_assets_are_served(client):
     assert client.get("/static/guide.js").status_code == 200
+
+
+def test_privacy_notice_covers_read_aloud(client):
+    html = client.get("/privacy").get_data(as_text=True)
+    assert "Read-aloud" in html
+    assert "never the sequence itself" in html
+
+
+def test_read_aloud_is_opt_in_and_script_is_served(client):
+    js = client.get("/static/guide.js").get_data(as_text=True)
+    assert "speechSynthesis" in js
+    assert "var speakOn = false" in js               # off by default

@@ -785,4 +785,30 @@ a.btn:hover,
 a.btn:active {
     box-shadow: var(--inset-sm);
 }
+.guide-voice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+}
 
+.guide-voice .guide-btn[aria-pressed="true"] {
+    color: var(--accent);
+    box-shadow: var(--inset-sm);
+}
+
+.guide-voice select.guide-select {
+    display: inline-block;
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 13px;
+    border-radius: var(--radius-sm);
+}
+
+.guide-voice-select {
+    flex: 1 1 150px;
+    min-width: 0;
+}

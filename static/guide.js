@@ -1,7 +1,9 @@
 /* IWSR on-screen guide.
  * Explains, step by step, what the antigen analysis did to the user's own
  * sequence. Everything is scripted and reads real numbers from the result.
- * No network calls, no AI service, nothing leaves the browser. */
+ * No network calls and no AI service. Optional read-aloud uses the browser's
+ * own speech feature (off by default; the spoken text never contains the
+ * sequence itself). */
 (function () {
   "use strict";
 
@@ -103,6 +105,58 @@
         "not as results. This is a teaching tool and not medical advice."
     }
   ];
+
+  /* ---------- read aloud (optional) ---------- */
+  var synth = window.speechSynthesis;
+  var canSpeak = !!(synth && window.SpeechSynthesisUtterance);
+  var speakOn = false, speakRate = 1, speakVoice = "", speakToken = 0;
+
+  // Spoken forms of terms that speech engines read badly.
+  var PRONOUNCE = [
+    [/\bkDa\b/g, "kilodaltons"],
+    [/\bIWSR\b/g, "I W S R"],
+    [/\bGRAVY\b/g, "gravy"]
+  ];
+
+  function speechText(st) {
+    var t = st.title.replace(/^\d+\.\s*/, "") + ". " + st.text;
+    PRONOUNCE.forEach(function (p) { t = t.replace(p[0], p[1]); });
+    return t;
+  }
+
+  // Split into sentences without breaking decimals such as 1.027.
+  function sentences(t) {
+    return t.replace(/([.!?])\s+/g, "$1\u0001").split("\u0001")
+      .map(function (x) { return x.trim(); })
+      .filter(function (x) { return x.length > 0; });
+  }
+
+  function englishVoices() {
+    var all = (canSpeak && synth.getVoices && synth.getVoices()) || [];
+    return Array.prototype.filter.call(all, function (v) { return /^en([-_]|$)/i.test(v.lang); });
+  }
+
+  function findVoice(name) {
+    var vs = englishVoices(), i;
+    if (name) {
+      for (i = 0; i < vs.length; i++) { if (vs[i].name === name) { return vs[i]; } }
+    }
+    // automatic: prefer on-device voices, and Indian English first
+    var tiers = [
+      function (v) { return v.localService && /^en[-_]IN$/i.test(v.lang); },
+      function (v) { return v.localService; },
+      function (v) { return /^en[-_]IN$/i.test(v.lang); }
+    ];
+    for (var t = 0; t < tiers.length; t++) {
+      for (i = 0; i < vs.length; i++) { if (tiers[t](vs[i])) { return vs[i]; } }
+    }
+    return vs.length ? vs[0] : null;
+  }
+
+  function cancelSpeech() {
+    speakToken++;
+    if (canSpeak) { synth.cancel(); }
+  }
 
   /* ---------- chart ---------- */
   var W = 600, H = 210, ML = 46, MR = 12, MT = 14, MB = 32;
@@ -240,25 +294,122 @@
   var nextBtn = el("button", "guide-btn guide-btn-main", "Next");
   [backBtn, playBtn, nextBtn].forEach(function (b) { b.type = "button"; controls.appendChild(b); });
 
+  var listenBtn = null, rateSel = null, voiceSel = null;
+  var voiceRow = null;
+  if (canSpeak) {
+    voiceRow = el("div", "guide-voice");
+    listenBtn = el("button", "guide-btn", "Read aloud: off");
+    listenBtn.type = "button";
+    listenBtn.setAttribute("aria-pressed", "false");
+
+    rateSel = el("select", "guide-select");
+    rateSel.setAttribute("aria-label", "Speech speed");
+    [["0.8", "Slower"], ["1", "Normal speed"], ["1.2", "Faster"]].forEach(function (o) {
+      var opt = el("option", null, o[1]); opt.value = o[0];
+      if (o[0] === "1") { opt.selected = true; }
+      rateSel.appendChild(opt);
+    });
+
+    voiceSel = el("select", "guide-select guide-voice-select");
+    voiceSel.setAttribute("aria-label", "Voice");
+
+    voiceRow.appendChild(listenBtn);
+    voiceRow.appendChild(rateSel);
+    voiceRow.appendChild(voiceSel);
+  }
+
   panel.appendChild(head);
   panel.appendChild(bubble);
   panel.appendChild(chartBox);
   panel.appendChild(progress);
   panel.appendChild(controls);
+  if (voiceRow) { panel.appendChild(voiceRow); }
 
   document.body.appendChild(toggle);
   document.body.appendChild(panel);
 
   /* ---------- behaviour ---------- */
-  var current = 0, animId = null, playTimer = null;
+  var current = 0, animId = null, playTimer = null, playing = false;
 
   function stopAnim() { if (animId !== null) { cancelAnimationFrame(animId); animId = null; } }
   function stopPlay() {
-    if (playTimer !== null) { clearInterval(playTimer); playTimer = null; }
+    playing = false;
+    if (playTimer !== null) { clearTimeout(playTimer); playTimer = null; }
     playBtn.textContent = "Play";
   }
 
+  // Play mode: advance after a delay (or after the narration has finished).
+  function scheduleAdvance(delay) {
+    if (!playing) { return; }
+    if (playTimer !== null) { clearTimeout(playTimer); }
+    playTimer = setTimeout(function () {
+      playTimer = null;
+      if (!playing) { return; }
+      if (current >= steps.length - 1) { stopPlay(); return; }
+      render(current + 1);
+    }, delay);
+  }
+
+  function updateListenUi() {
+    if (!listenBtn) { return; }
+    listenBtn.textContent = "Read aloud: " + (speakOn ? "on" : "off");
+    listenBtn.setAttribute("aria-pressed", speakOn ? "true" : "false");
+    // While the voice is on, stop screen readers announcing the same text twice.
+    bubble.setAttribute("aria-live", speakOn ? "off" : "polite");
+  }
+
+  function fillVoices() {
+    if (!voiceSel) { return; }
+    var keep = voiceSel.value;
+    voiceSel.textContent = "";
+    var auto = el("option", null, "Automatic (on-device English)");
+    auto.value = "";
+    voiceSel.appendChild(auto);
+    englishVoices().forEach(function (v) {
+      var opt = el("option", null, v.name + " (" + v.lang + ")" + (v.localService ? "" : " - online"));
+      opt.value = v.name;
+      voiceSel.appendChild(opt);
+    });
+    voiceSel.value = keep;
+    if (voiceSel.value !== keep) { voiceSel.value = ""; speakVoice = ""; }
+  }
+
+  function speakStep(i) {
+    cancelSpeech();
+    if (playTimer !== null) { clearTimeout(playTimer); playTimer = null; }
+    var my = speakToken;
+    var parts = sentences(speechText(steps[i]));
+    var voice = findVoice(speakVoice);
+    setTimeout(function () {
+      if (my !== speakToken || !speakOn) { return; }
+      parts.forEach(function (text, idx) {
+        var u = new window.SpeechSynthesisUtterance(text);
+        u.rate = speakRate;
+        if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = "en"; }
+        if (idx === parts.length - 1) {
+          u.onend = function () { if (my === speakToken) { scheduleAdvance(1200); } };
+        }
+        u.onerror = function (ev) {
+          if (my !== speakToken) { return; }
+          if (ev && (ev.error === "canceled" || ev.error === "interrupted")) { return; }
+          speakOn = false; updateListenUi();      // engine refused: fall back to silent mode
+          scheduleAdvance(7000);
+        };
+        synth.speak(u);
+      });
+    }, 60);
+  }
+
+  function afterRender(i) {
+    if (speakOn) { speakStep(i); } else { scheduleAdvance(7000); }
+  }
+
   function render(i) {
+    draw(i);
+    afterRender(i);
+  }
+
+  function draw(i) {
     current = i;
     stopAnim();
     var st = steps[i];
@@ -306,6 +457,8 @@
   }
   function closePanel() {
     stopAnim(); stopPlay();
+    cancelSpeech();
+    speakOn = false; updateListenUi();
     panel.hidden = true;
     toggle.setAttribute("aria-expanded", "false");
     toggle.focus();
@@ -316,13 +469,31 @@
   nextBtn.addEventListener("click", function () { stopPlay(); next(); });
   backBtn.addEventListener("click", function () { stopPlay(); back(); });
   playBtn.addEventListener("click", function () {
-    if (playTimer !== null) { stopPlay(); return; }
+    if (playing) { stopPlay(); cancelSpeech(); return; }
+    playing = true;
     playBtn.textContent = "Pause";
-    playTimer = setInterval(function () {
-      if (current >= steps.length - 1) { stopPlay(); return; }
-      render(current + 1);
-    }, 7000);
+    if (speakOn) { speakStep(current); } else { scheduleAdvance(7000); }
   });
+
+  if (listenBtn) {
+    listenBtn.addEventListener("click", function () {
+      speakOn = !speakOn;
+      updateListenUi();
+      if (speakOn) { speakStep(current); }
+      else { cancelSpeech(); if (playing) { scheduleAdvance(7000); } }
+    });
+    rateSel.addEventListener("change", function () {
+      speakRate = parseFloat(rateSel.value) || 1;
+      if (speakOn) { speakStep(current); }
+    });
+    voiceSel.addEventListener("change", function () {
+      speakVoice = voiceSel.value;
+      if (speakOn) { speakStep(current); }
+    });
+    fillVoices();
+    if (synth.addEventListener) { synth.addEventListener("voiceschanged", fillVoices); }
+    window.addEventListener("pagehide", cancelSpeech);
+  }
   panel.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape") { closePanel(); }
     else if (ev.key === "ArrowRight") { stopPlay(); if (current < steps.length - 1) { render(current + 1); } }
