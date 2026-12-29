@@ -1,7 +1,7 @@
 import os
 import json
 import math
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, Response, abort, render_template, request, redirect, url_for
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 from flask_wtf.csrf import CSRFProtect
@@ -9,6 +9,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from models import db, Analysis, User
 from analysis import analyze, storable, MIN_SEQUENCE_LENGTH
+from reports import build_pdf, regions_csv, profile_csv
 
 app = Flask(__name__)
 if os.environ.get("APP_ENV") == "production":
@@ -181,6 +182,7 @@ def diagnosis():
 def antigen():
     result = None
     error = None
+    analysis_id = None
 
     if request.method == 'POST':
         seq = clean_sequence(request.form.get('sequence', ''))
@@ -196,15 +198,17 @@ def antigen():
         else:
             result = analyze(seq)
             if current_user.is_authenticated:
-                db.session.add(Analysis(
+                entry = Analysis(
                     kind="antigen",
                     input_text=seq,
                     result_json=json.dumps(storable(result)),
                     user_id=current_user.id,
-                ))
+                )
+                db.session.add(entry)
                 db.session.commit()
+                analysis_id = entry.id
 
-    return render_template('antigen.html', result=result, error=error)
+    return render_template('antigen.html', result=result, error=error, analysis_id=analysis_id)
 
 
 @app.route('/interaction', methods=['GET', 'POST'])
@@ -316,6 +320,53 @@ def delete_account():
 @app.route('/privacy')
 def privacy():
     return render_template('privacy.html')
+
+
+def _owned_antigen_analysis(analysis_id):
+    """Return (row, result) for the user's own antigen analysis, or 404.
+
+    Other users' ids return 404, not 403, so their existence is not revealed.
+    """
+    row = db.session.get(Analysis, analysis_id)
+    if row is None or row.user_id != current_user.id or row.kind != "antigen":
+        abort(404)
+    try:
+        return row, analyze(row.input_text)
+    except ValueError:
+        abort(404)
+
+
+def _download(body, content_type, filename):
+    return Response(body, content_type=content_type, headers={
+        "Content-Disposition": f'attachment; filename="{filename}"',
+    })
+
+
+@app.route('/export/<int:analysis_id>.pdf')
+@login_required
+@limiter.limit("30 per hour")
+def export_pdf(analysis_id):
+    row, result = _owned_antigen_analysis(analysis_id)
+    return _download(build_pdf(row, result), "application/pdf", f"iwsr-analysis-{row.id}.pdf")
+
+
+@app.route('/export/<int:analysis_id>.csv')
+@login_required
+@limiter.limit("60 per hour")
+def export_regions_csv(analysis_id):
+    row, result = _owned_antigen_analysis(analysis_id)
+    return _download(regions_csv(row, result), "text/csv; charset=utf-8",
+                     f"iwsr-analysis-{row.id}-regions.csv")
+
+
+@app.route('/export/<int:analysis_id>/profile.csv')
+@login_required
+@limiter.limit("60 per hour")
+def export_profile_csv(analysis_id):
+    row, result = _owned_antigen_analysis(analysis_id)
+    return _download(profile_csv(row, result), "text/csv; charset=utf-8",
+                     f"iwsr-analysis-{row.id}-per-residue.csv")
+
 
 
 if __name__ == '__main__':

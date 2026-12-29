@@ -30,6 +30,13 @@
 
 {% if result %}
 <section class="results">
+    {% if analysis_id %}
+    <div class="export-bar">
+        <a class="btn" href="{{ url_for('export_pdf', analysis_id=analysis_id) }}">Download PDF report</a>
+        <a class="btn" href="{{ url_for('export_regions_csv', analysis_id=analysis_id) }}">Regions (CSV)</a>
+        <a class="btn" href="{{ url_for('export_profile_csv', analysis_id=analysis_id) }}">Per-residue scores (CSV)</a>
+    </div>
+    {% endif %}
     <h2>Physico-chemical properties</h2>
     <div class="stats">
         <div>
