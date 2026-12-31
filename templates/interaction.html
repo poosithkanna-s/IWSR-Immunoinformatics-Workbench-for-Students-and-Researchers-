@@ -1,38 +1,137 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h1>Interaction Analysis</h1>
+<h1>Sequence Comparison</h1>
 
-<p class="muted">
-    Educational sequence-based interaction estimate — not molecular docking
-    or measured binding affinity.
-</p>
+<div class="notice">
+    <b>What this does.</b> It aligns two protein sequences with the BLOSUM62
+    substitution matrix and reports identity, similarity, gaps and a significance
+    estimate. If sequence A is long enough, it also checks whether the antigenic
+    regions predicted for A are conserved in B.<br>
+    <b>What it does not do.</b> It does not predict whether an antibody or receptor
+    binds an antigen. Deep sequence-based interaction predictors have been reported to
+    perform near random level once test proteins differ from training proteins
+    (Bernett et al., 2024), so this page makes no binding claim.
+</div>
 
 <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Antigen sequence
-        <textarea name="antigen" rows="6"></textarea>
+    <label>Sequence A (reference, for example an antigen)
+        <textarea name="seq_a" rows="5">{{ request.form.get('seq_a', '') }}</textarea>
     </label>
 
-    <label>Antibody / receptor sequence
-        <textarea name="receptor" rows="6"></textarea>
+    <label>Sequence B (a variant, a homolog or any other protein)
+        <textarea name="seq_b" rows="5">{{ request.form.get('seq_b', '') }}</textarea>
     </label>
 
-    <button>Estimate interaction</button>
+    <label>Comparison
+        <select name="mode">
+            <option value="global" {{ 'selected' if mode == 'global' }}>Whole sequences (global, Needleman-Wunsch)</option>
+            <option value="local" {{ 'selected' if mode == 'local' }}>Best matching part (local, Smith-Waterman)</option>
+        </select>
+    </label>
+
+    <button>Compare sequences</button>
 </form>
 
 {% if error %}
     <p class="error">{{ error }}</p>
 {% endif %}
 
-{% if result is not none %}
-<section class="score">
-    <span>Predicted Interaction Score</span>
-    <b>{{ result }}%</b>
-    <p>
-        Higher values indicate greater compatibility under this simplified
-        sequence-composition heuristic.
+{% if result %}
+<section class="results">
+    <h2>Alignment summary</h2>
+
+    {% if result.empty %}
+    <p>No alignment with a positive score was found. The sequences share nothing the
+    scoring matrix rewards.</p>
+    {% else %}
+    <div class="stats">
+        <div><b>{{ result.score | round(1) }}</b><small>Alignment score</small></div>
+        <div><b>{{ result.identity_percent }}%</b><small>Identity ({{ result.identical }} of {{ result.alignment_length }} columns)</small></div>
+        <div><b>{{ result.similarity_percent }}%</b><small>Similarity (positive scores)</small></div>
+        <div><b>{{ result.gaps }}</b><small>Gap columns</small></div>
+    </div>
+    <p class="muted">
+        {{ 'Whole-sequence alignment' if result.mode == 'global' else 'Best local alignment' }}:
+        residues {{ result.a_start }}-{{ result.a_end }} of A ({{ result.coverage_a_percent }}% of its {{ result.len_a }})
+        against residues {{ result.b_start }}-{{ result.b_end }} of B ({{ result.coverage_b_percent }}% of its {{ result.len_b }}).
+        Gaps cost 10 to open and 0.5 per extra position. If several alignments score equally, one is shown.
     </p>
+
+    <h2>Is this score meaningful?</h2>
+    <p>
+        Sequence B was shuffled {{ result.null.shuffles }} times (same residues, random order) and
+        compared with A again. The real score is
+        {% if result.null.z is not none %}<b>{{ result.null.z }}</b> standard deviations above the shuffled average ({{ result.null.mean }}){% else %}above the shuffled average ({{ result.null.mean }}){% endif %},
+        with an empirical p-value of <b>{{ result.null.p }}</b>
+        (the smallest value possible with {{ result.null.shuffles }} shuffles is {{ result.null.min_p }}).
+        A small p-value means a score this high is unlikely by chance, which supports a real
+        sequence relationship. It says nothing about binding.
+    </p>
+
+    <h2>Alignment</h2>
+    <p class="muted">| identical, + similar (positive BLOSUM62 score), blank different, - gap.</p>
+    <div class="align-wrap"><pre class="alignment">{% for ln in result.lines -%}
+A {{ '%5d' | format(ln.a_from) }} {{ ln.a }} {{ ln.a_to }}
+        {{ ln.mid }}
+B {{ '%5d' | format(ln.b_from) }} {{ ln.b }} {{ ln.b_to }}
+
+{% endfor %}</pre></div>
+
+    <h2>Are the predicted antigenic regions of A conserved in B?</h2>
+    {% if result.regions %}
+    <p class="muted">
+        Regions come from the Kolaskar and Tongaonkar method run on sequence A (see the Antigen
+        Analysis page for its limits). "Changes" lists residue of A, its position in A, and
+        residue in B ("-" means missing in B).
+    </p>
+    <div class="table-wrap">
+        <table class="regions">
+            <thead>
+                <tr>
+                    <th>Region in A</th><th>Length</th><th>Identical</th><th>Similar</th>
+                    <th>Missing</th><th>Not aligned</th><th>% identical</th><th>Changes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in result.regions %}
+                <tr>
+                    <td>{{ r.start }}-{{ r.end }}</td>
+                    <td>{{ r.length }}</td>
+                    <td>{{ r.identical }}</td>
+                    <td>{{ r.similar_only }}</td>
+                    <td>{{ r.gap }}</td>
+                    <td>{{ r.outside }}</td>
+                    <td>{{ r.percent_identical }}%</td>
+                    <td class="mono">{{ r.changes | join(' ') if r.changes else 'none' }}{% if r.more_changes %} (+{{ r.more_changes }} more){% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="muted">
+        Similar = different residue but a positive BLOSUM62 score. Missing = no partner in B (gap).
+        Not aligned = outside the local alignment.
+    </p>
+    {% else %}
+    <p>{{ result.regions_note }}</p>
+    {% endif %}
+    {% endif %}
+
+    <h2>References</h2>
+    <h3 class="ref-head">Methods implemented</h3>
+    <ol class="references">
+        <li>Henikoff S, Henikoff JG (1992). Amino acid substitution matrices from protein blocks. Proceedings of the National Academy of Sciences 89:10915-10919.</li>
+        <li>Needleman SB, Wunsch CD (1970). A general method applicable to the search for similarities in the amino acid sequence of two proteins. Journal of Molecular Biology 48:443-453.</li>
+        <li>Smith TF, Waterman MS (1981). Identification of common molecular subsequences. Journal of Molecular Biology 147:195-197.</li>
+        <li>Kolaskar AS, Tongaonkar PC (1990). A semi-empirical method for prediction of antigenic determinants on protein antigens. FEBS Letters 276:172-174.</li>
+        <li>Cock PJA et al. (2009). Biopython: freely available Python tools for computational molecular biology and bioinformatics. Bioinformatics 25:1422-1423.</li>
+    </ol>
+    <h3 class="ref-head">Evidence on sequence-based interaction prediction (2020 onward)</h3>
+    <ol class="references" start="6">
+        <li>Bernett J, Blumenthal DB, List M (2024). Cracking the black box of deep sequence-based protein-protein interaction prediction. Briefings in Bioinformatics 25(2):bbae076.</li>
+    </ol>
 </section>
 {% endif %}
 {% endblock %}

@@ -7,6 +7,12 @@ _TMP = tempfile.mkdtemp(prefix="iwsr-test-")
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(_TMP, "test.db").replace("\\", "/")
 os.environ.pop("APP_ENV", None)
 
+# Tests must never reach a real AI provider or read the real .env key:
+# empty values stop python-dotenv from filling them in from a .env file.
+for _name in ("LLM_API_KEY", "LLM_MODEL", "LLM_BASE_URL", "LLM_PROVIDER_NAME",
+              "LLM_DAILY_LIMIT", "LLM_GLOBAL_DAILY_LIMIT"):
+    os.environ[_name] = ""
+
 import pytest
 from app import app as flask_app, db, limiter
 

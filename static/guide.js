@@ -100,9 +100,10 @@
     {
       title: "6. What this does not tell you",
       chart: "regions",
-      text: "Propensity methods find real epitopes only a little better than guessing " +
-        "(Blythe and Flower, 2005). Treat these regions as ideas for a laboratory to test, " +
-        "not as results. This is a teaching tool and not medical advice."
+      text: "Independent evaluations since 2020 report modest accuracy for B-cell epitope " +
+        "predictors (Galanis and colleagues, 2021; Cia and colleagues, 2023), and this page " +
+        "uses a classical baseline method. Treat these regions as ideas for a laboratory to " +
+        "test, not as results. This is a teaching tool and not medical advice."
     }
   ];
 

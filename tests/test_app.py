@@ -123,10 +123,13 @@ def test_simulator_accepts_valid_values(make_user):
 
 def test_interaction_validation(make_user):
     c = make_user()
-    ok = c.post("/interaction", data={"antigen": SEQ_A, "receptor": SEQ_B})
+    ok = c.post("/interaction", data={"seq_a": SEQ_A, "seq_b": SEQ_B})
     assert "Enter two valid" not in ok.get_data(as_text=True)
-    bad = c.post("/interaction", data={"antigen": SEQ_A, "receptor": "A" * 5001})
-    assert "Enter two valid" in bad.get_data(as_text=True)
+    assert "Alignment summary" in ok.get_data(as_text=True)
+    bad = c.post("/interaction", data={"seq_a": SEQ_A, "seq_b": "A" * 2001})
+    assert "limited to 2000" in bad.get_data(as_text=True)
+    assert "Enter two valid" in c.post("/interaction", data={"seq_a": SEQ_A, "seq_b": SEQ_B + "X1"}).get_data(as_text=True)
+    assert "at least 10" in c.post("/interaction", data={"seq_a": SEQ_A, "seq_b": "ACDE"}).get_data(as_text=True)
 
 
 # ---------- account deletion ----------

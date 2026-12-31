@@ -59,7 +59,7 @@ def test_pdf_download_and_content(make_user):
     assert "MALSWVLTVL" in flat                       # the sequence is printed
     assert "4-33" in flat and "107-113" in flat       # reference regions
     assert "not medical advice" in flat
-    assert "Blythe and Flower" in flat
+    assert "Galanis" in flat and "Cia" in flat
 
 
 def test_pdf_never_contains_the_account_email(make_user):

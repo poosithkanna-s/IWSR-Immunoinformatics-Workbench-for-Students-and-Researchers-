@@ -812,3 +812,81 @@ a.btn:active {
     flex: 1 1 150px;
     min-width: 0;
 }
+
+/* ---------- Ask about these results ---------- */
+.explain-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 10px 0;
+}
+
+.explain-chip {
+    margin: 0;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--raised-sm);
+}
+
+.explain-chip:active {
+    box-shadow: var(--inset-sm);
+}
+
+.explain-out {
+    margin-top: 14px;
+    border-radius: var(--radius-sm);
+    white-space: pre-wrap;
+}
+
+.explain-out:not(:empty) {
+    padding: 14px 16px;
+    box-shadow: var(--inset-sm);
+}
+
+.explain-out.is-error {
+    color: var(--danger);
+    font-weight: 600;
+}
+
+.explain-out.is-pending {
+    color: var(--muted);
+}
+
+.explain-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.ref-head {
+    margin: 14px 0 4px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+/* ---------- Sequence comparison ---------- */
+.align-wrap {
+    overflow-x: auto;
+    margin: 8px 0 18px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--inset-sm);
+}
+
+pre.alignment {
+    margin: 0;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--text);
+}

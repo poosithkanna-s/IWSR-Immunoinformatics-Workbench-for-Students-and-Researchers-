@@ -31,14 +31,19 @@ PEPTIDE_DISPLAY_LIMIT = 48
 REFERENCES = [
     "Kolaskar AS, Tongaonkar PC (1990). A semi-empirical method for prediction of antigenic "
     "determinants on protein antigens. FEBS Letters 276:172-174.",
-    "Blythe MJ, Flower DR (2005). Benchmarking B cell epitope prediction: underperformance of "
-    "existing methods. Protein Science 14:246-248.",
     "Kyte J, Doolittle RF (1982). A simple method for displaying the hydropathic character of a "
     "protein. Journal of Molecular Biology 157:105-132.",
     "Guruprasad K, Reddy BVB, Pandit MW (1990). Correlation between stability of a protein and "
     "its dipeptide composition. Protein Engineering 4:155-161.",
     "Cock PJA et al. (2009). Biopython: freely available Python tools for computational molecular "
     "biology and bioinformatics. Bioinformatics 25:1422-1423.",
+    "Galanis KA, Nastou KC, Papandreou NC, Petichakis GN, Pigis DG, Iconomidou VA (2021). Linear "
+    "B-cell epitope prediction for in silico vaccine design: a performance review of methods "
+    "available via command-line interface. International Journal of Molecular Sciences 22(6):3210.",
+    "Cia G, Pucci F, Rooman M (2023). Critical review of conformational B-cell epitope prediction "
+    "methods. Briefings in Bioinformatics 24(1):bbac567.",
+    "Clifford JN, Hoie MH, Deleuran S, Peters B, Nielsen M, Marcatili P (2022). BepiPred-3.0: "
+    "improved B-cell epitope prediction using protein language models. Protein Science 31(12):e4497.",
 ]
 
 
@@ -257,9 +262,10 @@ def build_pdf(row, result, now=None):
     story.append(KeepTogether([
         P("Limitations", h2),
         Spacer(1, 5),
-        P("Single-scale propensity methods locate real B-cell epitopes only marginally better than "
-          "random (Blythe and Flower, 2005). Treat the regions as hypotheses for laboratory testing, "
-          "not as results. This report is a teaching aid and is not medical advice.", note),
+        P("Independent evaluations since 2020 report modest accuracy for B-cell epitope predictors "
+          "(Galanis et al., 2021; Cia et al., 2023), and this report uses a classical baseline method. "
+          "Treat the regions as hypotheses for laboratory testing, not as results. This report is a "
+          "teaching aid and is not medical advice.", note),
     ]))
     story.append(P("References", h2))
     for i, ref in enumerate(REFERENCES, start=1):

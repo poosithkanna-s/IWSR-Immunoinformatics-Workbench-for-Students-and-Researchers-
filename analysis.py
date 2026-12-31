@@ -18,9 +18,10 @@ Methods
    (Kyte and Doolittle 1982), instability index (Guruprasad et al. 1990)
    and aromaticity.
 
-Known limitation: single-scale propensity profiles predict B-cell epitope
-locations only marginally better than random (Blythe and Flower 2005,
-Protein Science 14:246-248). Results are for teaching, not for design.
+Known limitation: independent evaluations since 2020 report modest accuracy for
+B-cell epitope predictors (Galanis et al. 2021, Int J Mol Sci 22:3210; Cia et al.
+2023, Brief Bioinform 24:bbac567). This classical propensity baseline is for
+teaching, not for design.
 """
 from Bio.SeqUtils.ProtParam import ProteinAnalysis
 
