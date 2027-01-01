@@ -1,41 +1,22 @@
-# Update: AI question box, 2020-onward references
+# Update notes
 
-## New files
-- `llm.py`                 assistant logic (limits, refusal, prompt, provider call)
-- `static/explain.js`      the ask box in the browser (shows answers as plain text only)
-- `.env.example`           template for settings (copy to `.env`, never commit `.env`)
-- `tests/test_explain.py`  45 tests, the provider is always mocked
+## 1. Evidence now cites 2020-onward studies
+The antigen page, the PDF report, the guide's last step and the code comments cite
+Galanis 2021, Cia 2023 and Clifford 2022 for prediction performance. The 1990 and 1982
+papers stay in a "Methods implemented" list because they define the formulas in the code.
 
-## Changed files
-`app.py`, `models.py`, `conftest.py`, `requirements.txt`, `templates/antigen.html`,
-`templates/privacy.html`, `static/style.css`, `static/guide.js`, `reports.py`,
-`analysis.py`, `tests/test_export.py`, `README.md`, `docs/sample-report.pdf`
+## 2. Sequence Comparison replaces the Interaction score
+- New: `comparison.py`, `tests/test_comparison.py`
+- Changed: the /interaction route (URL kept), `templates/interaction.html`, menu and home text
+- BLOSUM62 global or local alignment, shuffle-based significance, conservation of predicted
+  antigenic regions. Makes no binding claim. Nothing is saved.
 
-## Set up
-1. `py -m pip install -r requirements.txt -r requirements-dev.txt`
-2. Add to your existing `.env` (keep your key line as it is):
-       LLM_MODEL=<a small, low-cost model name from your provider's list>
-   Optional: LLM_BASE_URL, LLM_PROVIDER_NAME, LLM_DAILY_LIMIT, LLM_GLOBAL_DAILY_LIMIT
-3. `py -m pytest -q`   (expected: 112 passed)
-4. `py app.py`, analyze a sequence, use "Ask about these results".
+## 3. The AI question box was removed completely
+The on-screen guide is scripted and explains the algorithm with the user's own numbers.
+There is no AI service, no API key, no outside connection and no .env file needed.
 
-The box stays hidden until both LLM_API_KEY and LLM_MODEL are set.
-A new table (explaincall) is created automatically on first start. No migration needed.
+Delete these files from your project if they are still there:
+    llm.py  check_llm.py  .env.example  static/explain.js  tests/test_explain.py
 
-
-# Update 2: Sequence Comparison replaces the Interaction score
-
-## New files
-- `comparison.py`            BLOSUM62 alignment, shuffle significance, region conservation
-- `tests/test_comparison.py` 27 tests, scores checked by hand against BLOSUM62
-
-## Changed files
-`app.py` (the /interaction route), `templates/interaction.html`, `templates/base.html`,
-`templates/index.html`, `templates/_brand.html`, `static/style.css`, `README.md`,
-`tests/test_app.py`
-
-## Notes
-- The URL stays /interaction, so old links still work. The menu now says "Compare Sequences".
-- Form fields were renamed (antigen/receptor became seq_a/seq_b). Nothing is saved.
-- Each sequence must be 10 to 2000 residues. Expected test result: 139 passed.
-
+Optional clean-up of your local test database (the table is no longer used):
+    py -c "import sqlite3; c=sqlite3.connect('instance/immunology.db'); c.execute('DROP TABLE IF EXISTS explain_call'); c.commit()"

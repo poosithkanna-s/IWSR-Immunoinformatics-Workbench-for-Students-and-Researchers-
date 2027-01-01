@@ -1,8 +1,8 @@
 # IWSR - Immunoinformatics Workbench for Students and Researchers
 
 Flask web application for exploring immunoinformatics. Registered users can
-analyze protein sequences, estimate antigen-receptor compatibility, and keep
-a private history of saved analyses. Educational and research use only.
+analyze protein sequences, compare sequences, and keep a private history of
+saved analyses. Educational and research use only.
 
 ## Features
 - Antigen analysis: composition, hydrophobicity, candidate antigenic regions
@@ -12,9 +12,8 @@ a private history of saved analyses. Educational and research use only.
 - Accounts: registration, login, per-user saved analyses, account deletion
 - Security: password hashing, CSRF protection, rate limiting, input limits
 - Export: PDF report and CSV files for each saved antigen analysis
-- On-screen guide with optional read-aloud
-- Optional AI question box on the results page (off unless configured, daily limits,
-  receives computed numbers only, refuses diagnosis questions)
+- On-screen step-by-step guide that explains the antigen algorithm with the user's own
+  numbers, with optional read-aloud (scripted, no AI service, nothing leaves the browser)
 - Privacy notice and consent at registration
 
 ## Tech stack
@@ -26,13 +25,6 @@ ReportLab, SQLite, HTML/CSS/JavaScript (neumorphic theme)
     py app.py
 
 Then open http://127.0.0.1:5000
-
-## Optional AI question box
-Copy `.env.example` to `.env` (never commit it) and set `LLM_API_KEY` and `LLM_MODEL`.
-Any OpenAI-compatible chat endpoint works; set `LLM_BASE_URL` for a provider other than
-OpenRouter. Without both values the box does not appear. Only numbers computed by the
-site and the typed question are sent, never the sequence or the email. The privacy
-notice describes this to users and must match the provider you configure.
 
 ## Tests
     py -m pip install -r requirements-dev.txt

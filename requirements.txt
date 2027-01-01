@@ -5,5 +5,3 @@ Flask-WTF>=1.2
 Flask-Limiter>=3.5
 biopython>=1.83
 reportlab>=4.0
-python-dotenv>=1.0
-requests>=2.31

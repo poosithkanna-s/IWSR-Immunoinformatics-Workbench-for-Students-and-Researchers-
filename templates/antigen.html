@@ -105,31 +105,6 @@
         <p>No region of at least 6 consecutive residues scored above the threshold.</p>
     {% endif %}
 
-    {% if analysis_id and explain_remaining is not none %}
-    <h2>Ask about these results</h2>
-    <div id="explain" class="explain-box" data-url="{{ url_for('explain_results') }}"
-         data-analysis="{{ analysis_id }}" data-remaining="{{ explain_remaining }}">
-        <p class="muted">
-            An AI model answers questions about the numbers and methods above.
-            It does not see your sequence. It cannot diagnose anything, and its answers
-            can be wrong. Do not type personal or medical information.
-        </p>
-        <div class="explain-chips">
-            <button type="button" class="explain-chip" data-q="What does the GRAVY value tell me about this protein?">What does GRAVY mean here?</button>
-            <button type="button" class="explain-chip" data-q="Why was this threshold chosen?">Why this threshold?</button>
-            <button type="button" class="explain-chip" data-q="How reliable are the predicted regions?">How reliable are the regions?</button>
-        </div>
-        <input type="hidden" id="explain-csrf" value="{{ csrf_token() }}">
-        <label>Your question (up to 300 characters)
-            <textarea id="explain-q" rows="2" maxlength="300"></textarea>
-        </label>
-        <button type="button" id="explain-go">Ask</button>
-        <span id="explain-left" class="muted"></span>
-        <div id="explain-out" class="explain-out" aria-live="polite"></div>
-    </div>
-    <script src="{{ url_for('static', filename='explain.js') }}" defer></script>
-    {% endif %}
-
     <h2>References</h2>
     <h3 class="ref-head">Methods implemented</h3>
     <ol class="references">

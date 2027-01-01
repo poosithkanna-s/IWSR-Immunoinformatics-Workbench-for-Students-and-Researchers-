@@ -1,26 +1,16 @@
 import os
 import json
 import math
-from datetime import datetime, timezone
-from flask import (Flask, Response, abort, jsonify, render_template, request,
-                   redirect, url_for)
+from flask import Flask, Response, abort, render_template, request, redirect, url_for
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 from flask_wtf.csrf import CSRFProtect
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from models import db, Analysis, User, ExplainCall
+from models import db, Analysis, User
 from analysis import analyze, storable, MIN_SEQUENCE_LENGTH
 from reports import build_pdf, regions_csv, profile_csv
 import comparison
-import llm
-
-# Read settings from a local .env file if present (never committed).
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
 
 app = Flask(__name__)
 if os.environ.get("APP_ENV") == "production":
@@ -194,7 +184,6 @@ def antigen():
     result = None
     error = None
     analysis_id = None
-    explain_remaining = None
 
     if request.method == 'POST':
         seq = clean_sequence(request.form.get('sequence', ''))
@@ -219,11 +208,8 @@ def antigen():
                 db.session.add(entry)
                 db.session.commit()
                 analysis_id = entry.id
-                if llm.is_configured():
-                    explain_remaining = _explain_remaining(current_user.id)
 
-    return render_template('antigen.html', result=result, error=error,
-                           analysis_id=analysis_id, explain_remaining=explain_remaining)
+    return render_template('antigen.html', result=result, error=error, analysis_id=analysis_id)
 
 
 @app.route('/interaction', methods=['GET', 'POST'])
@@ -325,7 +311,6 @@ def delete_account():
         else:
             user_id = current_user.id
             logout_user()
-            db.session.execute(db.delete(ExplainCall).filter_by(user_id=user_id))
             db.session.execute(db.delete(Analysis).filter_by(user_id=user_id))
             db.session.execute(db.delete(User).filter_by(id=user_id))
             db.session.commit()
@@ -335,8 +320,7 @@ def delete_account():
 
 @app.route('/privacy')
 def privacy():
-    return render_template('privacy.html', llm_enabled=llm.is_configured(),
-                           llm_provider=llm.provider_name())
+    return render_template('privacy.html')
 
 
 def _owned_antigen_analysis(analysis_id):
@@ -384,66 +368,6 @@ def export_profile_csv(analysis_id):
     return _download(profile_csv(row, result), "text/csv; charset=utf-8",
                      f"iwsr-analysis-{row.id}-per-residue.csv")
 
-
-
-# ---------------------------------------------------------------- assistant
-def _utc_day_start():
-    now = datetime.now(timezone.utc)
-    return now.replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
-
-
-def _explain_used_today(user_id=None):
-    query = db.select(db.func.count(ExplainCall.id)).where(ExplainCall.created_at >= _utc_day_start())
-    if user_id is not None:
-        query = query.where(ExplainCall.user_id == user_id)
-    return db.session.execute(query).scalar() or 0
-
-
-def _explain_remaining(user_id):
-    return max(0, llm.daily_limit() - _explain_used_today(user_id))
-
-
-@app.route('/explain', methods=['POST'])
-@login_required
-@limiter.limit("10 per minute")
-def explain_results():
-    if not llm.is_configured():
-        return jsonify(error="The explanation assistant is not available on this site."), 503
-
-    payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
-        return jsonify(error="Invalid request."), 400
-    try:
-        analysis_id = int(payload.get("analysis_id"))
-    except (TypeError, ValueError):
-        return jsonify(error="Missing analysis."), 400
-
-    row, result = _owned_antigen_analysis(analysis_id)      # 404 unless it is the user's own
-    try:
-        question = llm.sanitize_question(payload.get("question"))
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 400
-
-    remaining = _explain_remaining(current_user.id)
-    if llm.is_refused(question):                             # answered in code, costs nothing
-        return jsonify(answer=llm.REFUSAL, refused=True, remaining=remaining)
-    if remaining <= 0:
-        return jsonify(error="You have used today's questions. Please try again tomorrow.",
-                       remaining=0), 429
-    if _explain_used_today() >= llm.global_daily_limit():
-        return jsonify(error="The assistant has reached its daily limit for all users. "
-                             "Please try again tomorrow."), 429
-
-    try:
-        answer = llm.explain(question, result)
-    except llm.LlmError as exc:
-        app.logger.warning("Assistant call failed: %s", exc)
-        return jsonify(error="The assistant could not answer right now. "
-                             "This did not use up a question.", remaining=remaining), 502
-
-    db.session.add(ExplainCall(user_id=current_user.id))
-    db.session.commit()
-    return jsonify(answer=answer, refused=False, remaining=max(0, remaining - 1))
 
 
 if __name__ == '__main__':
